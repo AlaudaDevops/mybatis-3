@@ -1,0 +1,61 @@
+# Builds the AlaudaDevops mybatis jar and attaches it to a GitHub release
+# on push of a v*-alauda* tag (e.g. v3.5.15-alauda.1).
+name: Release Alauda-fork jar
+
+on:
+  workflow_dispatch: {}
+  push:
+    tags:
+      - 'v*-alauda*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: temurin
+
+      # Profile pre16 (and not 16) keeps Java 8 bytecode, as in the upstream release.
+      - name: Build mybatis jar (skip tests)
+        run: |
+          mvn -B -ntp -P '!16,pre16' \
+            -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true \
+            -Denforcer.skip=true -Drewrite.skip=true -Dlicense.skip=true \
+            -Dcheckstyle.skip=true -Dformatter.skip=true -Dimpsort.skip=true \
+            -Dmodernizer.skip=true -Djacoco.skip=true \
+            package
+
+      - name: Check shaded ognl version
+        run: |
+          mvn -B -ntp -q dependency:list -DincludeArtifactIds=ognl -DoutputFile=ognl.txt
+          cat ognl.txt
+          grep -q 'ognl:ognl:jar:3.4.17' ognl.txt
+          JAR=$(ls target/mybatis-*-alauda*.jar | grep -v '/original-')
+          # Write to files first: grep -q on a pipe makes unzip exit with SIGPIPE under pipefail.
+          unzip -l "$JAR" > jarlist.txt
+          grep -q 'org/apache/ibatis/ognl/Ognl.class' jarlist.txt
+          unzip -p "$JAR" META-INF/maven/ognl/ognl/pom.properties > ognl-pom.properties
+          grep -qx 'version=3.4.17' ognl-pom.properties
+
+      - name: Collect release artifacts
+        run: |
+          mkdir -p release-artifacts
+          cp target/mybatis-*-alauda*.jar release-artifacts/
+          ls -l release-artifacts/
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*.jar
+          generate_release_notes: true
+          fail_on_unmatched_files: true
