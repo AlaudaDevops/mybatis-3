@@ -36,9 +36,10 @@ jobs:
       - name: Run all tests
         if: ${{ matrix.os == 'ubuntu-latest' && matrix.java == '11' }}
         run: echo 'ARG_LINE=-D"excludedGroups="' >> $GITHUB_ENV
-      - name: Skip tests that require illegal reflective access
+      # Testcontainers in 3.5.15 speaks Docker API 1.32; current runners require >= 1.40.
+      - name: Skip tests that require illegal reflective access or Testcontainers
         if: ${{ matrix.os == 'ubuntu-latest' && matrix.java != '11' }}
-        run: echo 'ARG_LINE=-D"excludedGroups=RequireIllegalAccess"' >> $GITHUB_ENV
+        run: echo 'ARG_LINE=-D"excludedGroups=TestcontainersTests,RequireIllegalAccess"' >> $GITHUB_ENV
       - name: Skip tests that require illegal reflective access
         if: ${{ matrix.os != 'ubuntu-latest' && matrix.java != '11' }}
         run: echo 'ARG_LINE=-D"excludedGroups=TestcontainersTests,RequireIllegalAccess"' >> $GITHUB_ENV
