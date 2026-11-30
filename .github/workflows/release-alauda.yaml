@@ -39,7 +39,12 @@ jobs:
           mvn -B -ntp -q dependency:list -DincludeArtifactIds=ognl -DoutputFile=ognl.txt
           cat ognl.txt
           grep -q 'ognl:ognl:jar:3.4.17' ognl.txt
-          unzip -l target/mybatis-*-alauda*.jar | grep -q 'org/apache/ibatis/ognl/Ognl.class'
+          JAR=$(ls target/mybatis-*-alauda*.jar | grep -v '/original-')
+          # Write to files first: grep -q on a pipe makes unzip exit with SIGPIPE under pipefail.
+          unzip -l "$JAR" > jarlist.txt
+          grep -q 'org/apache/ibatis/ognl/Ognl.class' jarlist.txt
+          unzip -p "$JAR" META-INF/maven/ognl/ognl/pom.properties > ognl-pom.properties
+          grep -qx 'version=3.4.17' ognl-pom.properties
 
       - name: Collect release artifacts
         run: |
